@@ -1,0 +1,2455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="StreakVault" />
+  <title>StreakVault — Private Offline Quit &amp; Rank Tracker</title>
+  <style>
+    /* ==================== DESIGN TOKENS & RESET ==================== */
+    :root {
+      --bg-950: #0b0f17;
+      --bg-900: #111827;
+      --bg-850: #162033;
+      --bg-800: #1e293b;
+      --bg-700: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --emerald: #10b981;
+      --emerald-light: #34d399;
+      --amber: #f59e0b;
+      --amber-light: #fcd34d;
+      --rose: #f43f5e;
+      --sky: #38bdf8;
+      --border: rgba(51, 65, 85, 0.7);
+      --radius-lg: 24px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-950);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      overscroll-behavior-y: none;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==================== ANIMATIONS ==================== */
+    @keyframes crestFloat {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-2px) scale(1.03); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    .crest-active {
+      animation: crestFloat 3.4s infinite ease-in-out;
+    }
+
+    .shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    /* ==================== TOAST BANNER ==================== */
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translate(-50%, -14px);
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast-inner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--bg-800);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* ==================== LOCK SCREEN ==================== */
+    .lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: radial-gradient(circle at top, #132038 0%, var(--bg-950) 65%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .lock-card {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .lock-badge {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(16, 185, 129, 0.16));
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .lock-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-align: center;
+    }
+
+    .lock-sub {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      max-width: 290px;
+    }
+
+    .pin-dots {
+      display: flex;
+      gap: 16px;
+      margin: 28px 0 10px;
+    }
+
+    .pin-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      border: 2px solid var(--bg-700);
+      transition: all 0.15s ease;
+    }
+
+    .pin-dot.filled {
+      background: var(--emerald-light);
+      border-color: var(--emerald-light);
+      transform: scale(1.12);
+    }
+
+    .pin-error {
+      min-height: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fb7185;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 276px;
+    }
+
+    .key-btn {
+      height: 60px;
+      border-radius: 18px;
+      background: var(--bg-900);
+      border: 1px solid var(--border);
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease;
+    }
+
+    .key-btn:hover {
+      background: var(--bg-800);
+    }
+
+    .key-ghost {
+      background: transparent;
+      border-color: transparent;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .key-ghost:hover {
+      background: rgba(30, 41, 59, 0.5);
+    }
+
+    .lock-footer {
+      margin-top: 26px;
+      font-size: 11px;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    /* ==================== APP SHELL & HEADER ==================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      max-width: 520px;
+      margin: 0 auto;
+      padding-bottom: 84px;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: rgba(11, 15, 23, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--amber-light), var(--emerald));
+      color: var(--bg-950);
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-status {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--emerald-light);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--emerald-light);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--emerald);
+      color: var(--bg-950);
+      font-weight: 800;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-primary:hover {
+      background: var(--emerald-light);
+    }
+
+    .btn-amber {
+      padding: 9px 14px;
+      border-radius: 14px;
+      background: var(--amber);
+      color: var(--bg-950);
+      font-weight: 800;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-amber:hover {
+      background: var(--amber-light);
+    }
+
+    .btn-secondary {
+      padding: 9px 14px;
+      border-radius: 14px;
+      background: var(--bg-800);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-700);
+    }
+
+    .icon-btn {
+      padding: 8px;
+      border-radius: 12px;
+      background: var(--bg-900);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn:hover {
+      color: var(--text-main);
+      background: var(--bg-800);
+    }
+
+    /* ==================== MAIN CONTENT & CARDS ==================== */
+    .main-view {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .habit-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+
+    .habit-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .habit-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px 6px 6px;
+      border-radius: 16px;
+      background: var(--bg-900);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .habit-pill.active {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: var(--emerald-light);
+      font-weight: 700;
+    }
+
+    .habit-pill-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--bg-850) 0%, var(--bg-900) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-flat {
+      background: var(--bg-900);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .hero-top-bar {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--amber-light), var(--emerald-light), var(--sky));
+    }
+
+    .habit-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .habit-identity {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .habit-pic-box {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      background: var(--bg-950);
+      border: 1px solid var(--bg-700);
+      padding: 4px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .habit-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag-emerald {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--emerald-light);
+    }
+
+    .tag-pill {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-950);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .habit-name {
+      margin: 2px 0 0;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rank-showcase {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: rgba(11, 15, 23, 0.85);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .rank-crest-box {
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .rank-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .rank-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tier-badge {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: var(--amber-light);
+    }
+
+    .day-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--bg-800);
+      color: var(--text-muted);
+    }
+
+    .rank-title {
+      margin: 4px 0 0;
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .rank-focus {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .recovery-banner {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .recovery-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--amber-light);
+    }
+
+    .recovery-sub {
+      font-size: 11px;
+      color: #fde68a;
+      opacity: 0.9;
+    }
+
+    .timer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 16px 0 8px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .timer-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .timer-box {
+      background: var(--bg-950);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .timer-val {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .timer-lbl {
+      margin-top: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+    }
+
+    .progress-wrap {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .progress-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .progress-track {
+      height: 11px;
+      border-radius: 999px;
+      background: var(--bg-950);
+      border: 1px solid var(--border);
+      padding: 2px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--amber-light), var(--emerald-light), var(--sky));
+      transition: width 0.4s ease;
+    }
+
+    .progress-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .stat-main {
+      margin-top: 4px;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .stat-sub {
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .slip-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 16px;
+      background: var(--bg-900);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .slip-btn:hover {
+      border-color: rgba(244, 63, 94, 0.45);
+      background: rgba(244, 63, 94, 0.08);
+      color: #fda4af;
+    }
+
+    /* ==================== LADDER, HISTORY & VAULT ==================== */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .section-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .ladder-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: var(--bg-900);
+      border: 1px solid var(--border);
+    }
+
+    .ladder-card.current {
+      background: var(--bg-850);
+      border: 2px solid rgba(251, 191, 36, 0.75);
+    }
+
+    .ladder-card.locked {
+      opacity: 0.75;
+    }
+
+    .ladder-crest {
+      width: 58px;
+      height: 58px;
+      flex-shrink: 0;
+    }
+
+    .ladder-crest.dimmed {
+      filter: grayscale(1);
+      opacity: 0.45;
+    }
+
+    .status-chip {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .chip-active {
+      background: var(--amber-light);
+      color: var(--bg-950);
+    }
+
+    .chip-unlocked {
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--emerald-light);
+    }
+
+    .chip-next {
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--amber-light);
+    }
+
+    .chip-locked {
+      background: var(--bg-950);
+      color: var(--text-dim);
+    }
+
+    .vault-box {
+      background: var(--bg-900);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .vault-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    /* Switch toggle */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--bg-800);
+      border: 1px solid var(--bg-700);
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 2px;
+      bottom: 2px;
+      background: #cbd5e1;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--emerald);
+      border-color: var(--emerald);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+      background: var(--bg-950);
+    }
+
+    /* ==================== BOTTOM NAVIGATION ==================== */
+    .bottom-nav {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 30;
+      background: rgba(11, 15, 23, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      max-width: 520px;
+      margin: 0 auto;
+      height: 64px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .nav-btn.active {
+      color: var(--emerald-light);
+      font-weight: 700;
+    }
+
+    /* ==================== MODALS & FORMS ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    @media (min-width: 540px) {
+      .modal-backdrop {
+        align-items: center;
+      }
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 88vh;
+      background: var(--bg-900);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 2px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .input-control {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: var(--bg-950);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .input-control:focus {
+      outline: none;
+      border-color: var(--emerald);
+    }
+
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .icon-option {
+      padding: 8px 6px;
+      border-radius: 14px;
+      background: var(--bg-950);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-option.selected {
+      background: rgba(16, 185, 129, 0.14);
+      border: 2px solid var(--emerald-light);
+    }
+
+    .icon-option-svg {
+      width: 38px;
+      height: 38px;
+    }
+
+    .icon-option-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: #e2e8f0;
+      text-align: center;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <div class="toast-inner">
+      <span id="toastIcon">✓</span>
+      <span id="toastText">Saved</span>
+    </div>
+  </div>
+
+  <!-- ==================== 4-DIGIT PIN LOCK / SETUP SCREEN ==================== -->
+  <section id="lockScreen" class="lock-screen" aria-label="PIN Vault Lock">
+    <div class="lock-card">
+      <div class="lock-badge">
+        <svg width="30" height="30" fill="none" stroke="#fbbf24" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <h1 id="lockTitle" class="lock-title">StreakVault</h1>
+      <p id="lockSubtitle" class="lock-sub">Enter your 4-digit PIN to unlock your offline streak vault.</p>
+
+      <div id="pinDotsContainer" class="pin-dots">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <div id="lockError" class="pin-error"></div>
+
+      <div class="keypad">
+        <button type="button" class="key-btn pin-key" data-key="1">1</button>
+        <button type="button" class="key-btn pin-key" data-key="2">2</button>
+        <button type="button" class="key-btn pin-key" data-key="3">3</button>
+        <button type="button" class="key-btn pin-key" data-key="4">4</button>
+        <button type="button" class="key-btn pin-key" data-key="5">5</button>
+        <button type="button" class="key-btn pin-key" data-key="6">6</button>
+        <button type="button" class="key-btn pin-key" data-key="7">7</button>
+        <button type="button" class="key-btn pin-key" data-key="8">8</button>
+        <button type="button" class="key-btn pin-key" data-key="9">9</button>
+        <button type="button" id="pinClearBtn" class="key-btn key-ghost">Clear</button>
+        <button type="button" class="key-btn pin-key" data-key="0">0</button>
+        <button type="button" id="pinBackBtn" class="key-btn key-ghost" aria-label="Backspace">⌫</button>
+      </div>
+
+      <p class="lock-footer">100% Offline • Stored locally on this device</p>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN APPLICATION SHELL ==================== -->
+  <div id="appShell" class="app-shell hidden">
+
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">SV</div>
+        <div>
+          <h1 class="brand-title">StreakVault</h1>
+          <div class="brand-status">
+            <span class="status-dot"></span>
+            <span>Offline Vault</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="downloadTopBtn" type="button" class="btn-secondary" title="Download Offline HTML App">
+          <span>↓ Offline App</span>
+        </button>
+        <button id="addHabitTopBtn" type="button" class="btn-primary">
+          <span>+ Habit</span>
+        </button>
+        <button id="lockNowBtn" type="button" class="icon-btn" title="Lock App">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- TAB 1: STREAK DASHBOARD -->
+    <main id="viewDashboard" class="main-view">
+      <div id="habitSelectorBar" class="habit-bar"></div>
+
+      <!-- Empty State -->
+      <div id="emptyDashboard" class="card hidden" style="text-align:center; padding:32px 20px;">
+        <h2 style="margin:0; font-size:18px; font-weight:800;">Start Your First Quit Streak</h2>
+        <p style="margin:8px 0 18px; font-size:13px; color:var(--text-muted);">
+          Choose a custom habit badge (including NoFap or No Porn), set your start time, and climb all 9 rank emblems.
+        </p>
+        <button id="emptyAddBtn" type="button" class="btn-primary" style="padding:12px 18px; font-size:13px;">
+          + Add Habit to Quit
+        </button>
+      </div>
+
+      <!-- Active Habit Tracker -->
+      <div id="activeHabitContainer" style="display:flex; flex-direction:column; gap:12px;">
+        <section class="card">
+          <div class="hero-top-bar"></div>
+
+          <div class="habit-header">
+            <div class="habit-identity">
+              <div id="activeHabitPicture" class="habit-pic-box"></div>
+              <div style="min-width:0;">
+                <div class="habit-meta-row">
+                  <span class="tag-emerald">Quitting</span>
+                  <span id="activeHabitCategoryBadge" class="tag-pill">NoFap / PMO</span>
+                </div>
+                <h2 id="activeHabitName" class="habit-name">Masturbation / NoFap</h2>
+              </div>
+            </div>
+
+            <button id="editHabitBtn" type="button" class="icon-btn" title="Edit Habit">
+              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Current Rank Crest Showcase -->
+          <div class="rank-showcase">
+            <div id="currentRankCrestContainer" class="rank-crest-box crest-active"></div>
+            <div class="rank-info">
+              <div class="rank-badges">
+                <span id="currentRankTierPill" class="tier-badge">Rank 0</span>
+                <span id="currentRankTag" class="day-badge mono">Day 0</span>
+              </div>
+              <h3 id="currentRankName" class="rank-title">Unranked</h3>
+              <p id="currentRankFocus" class="rank-focus">Reach 24 hours clean to earn Rank 1: Initiate.</p>
+            </div>
+          </div>
+
+          <!-- 1-Rank Drop Recovery Target Banner -->
+          <div id="recoveryTargetBanner" class="recovery-banner hidden">
+            <div>
+              <div class="recovery-title">🎯 1-Rank Drop Recovery Goal</div>
+              <div id="recoveryTargetText" class="recovery-sub">Reclaim Rank 1</div>
+            </div>
+            <span id="recoveryProgressBadge" class="tier-badge mono">0%</span>
+          </div>
+
+          <!-- Live Ticking Clock -->
+          <div class="timer-header">
+            <span>Clean Streak</span>
+            <span id="startDateLabel" class="mono" style="font-size:10px; color:var(--text-dim);">Since Today</span>
+          </div>
+          <div class="timer-grid">
+            <div class="timer-box">
+              <div id="timerDays" class="timer-val mono">0</div>
+              <div class="timer-lbl">Days</div>
+            </div>
+            <div class="timer-box">
+              <div id="timerHours" class="timer-val mono" style="color:var(--emerald-light);">00</div>
+              <div class="timer-lbl">Hours</div>
+            </div>
+            <div class="timer-box">
+              <div id="timerMinutes" class="timer-val mono" style="color:var(--emerald-light);">00</div>
+              <div class="timer-lbl">Mins</div>
+            </div>
+            <div class="timer-box">
+              <div id="timerSeconds" class="timer-val mono" style="color:var(--amber-light);">00</div>
+              <div class="timer-lbl">Secs</div>
+            </div>
+          </div>
+
+          <!-- Next Rank Progress -->
+          <div class="progress-wrap">
+            <div class="progress-top">
+              <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                <div id="nextRankMiniCrest" style="width:26px; height:26px; flex-shrink:0;"></div>
+                <span style="color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  Next: <strong id="nextRankLabel" style="color:var(--text-main);">Rank 1 • Initiate (1d)</strong>
+                </span>
+              </div>
+              <span id="nextRankPercent" class="mono" style="font-weight:800; color:var(--emerald-light); font-size:12px;">0.0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="nextRankBar" class="progress-fill"></div>
+            </div>
+            <div class="progress-foot">
+              <span id="timeRemainingText">24h 0m left</span>
+              <button id="viewLadderShortcut" type="button" style="color:var(--amber-light); font-weight:700; font-size:11px;">
+                All 9 Ranks →
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Records & Reclaimed Resources -->
+        <section class="stats-grid">
+          <div class="card-flat">
+            <div class="stat-label">All-Time Best Rank</div>
+            <div id="bestRankDisplay" class="stat-main" style="color:var(--amber-light);">Rank 0 • Unranked</div>
+            <div id="longestStreakDisplay" class="stat-sub mono">Best: 0d 0h</div>
+          </div>
+          <div class="card-flat">
+            <div class="stat-label">Reclaimed</div>
+            <div id="moneySavedDisplay" class="stat-main" style="color:var(--emerald-light);">$0.00 saved</div>
+            <div id="timeSavedDisplay" class="stat-sub mono">0.0 hrs saved</div>
+          </div>
+        </section>
+
+        <!-- Slip / Reset Trigger -->
+        <button id="openRelapseBtn" type="button" class="slip-btn">
+          <span>↺ Log a Slip &amp; Reset Streak</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- TAB 2: 9-TIER RANK LADDER -->
+    <main id="viewLadder" class="main-view hidden">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">9-Tier Rank Ladder</h2>
+          <p class="section-sub">Progress for <strong id="ladderHabitName" style="color:var(--emerald-light);">active habit</strong></p>
+        </div>
+        <button id="customizeRanksBtn" type="button" class="btn-secondary">Edit Names</button>
+      </div>
+      <div id="rankLadderList" style="display:flex; flex-direction:column; gap:10px;"></div>
+    </main>
+
+    <!-- TAB 3: SLIP HISTORY -->
+    <main id="viewHistory" class="main-view hidden">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Slip &amp; Attempt Log</h2>
+          <p class="section-sub">Track triggers and highest rank reached each run.</p>
+        </div>
+        <span id="attemptCountBadge" class="tag-pill mono">0 Logs</span>
+      </div>
+      <div id="historyList" style="display:flex; flex-direction:column; gap:10px;"></div>
+    </main>
+
+    <!-- TAB 4: VAULT, BACKUP & OFFLINE DOWNLOAD -->
+    <main id="viewSettings" class="main-view hidden">
+      <div>
+        <h2 class="section-title">Vault &amp; Offline Backup</h2>
+        <p class="section-sub">PIN security, recovery rules, JSON backup, and offline HTML app.</p>
+      </div>
+
+      <div class="vault-box">
+        <div class="vault-row">
+          <div>
+            <div style="font-size:14px; font-weight:800;">1-Rank Drop Recovery Target</div>
+            <div class="section-sub">After slipping from a higher rank, sets a recovery target 1 rank below your all-time peak.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="recoveryModeToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="vault-box">
+        <div style="font-size:14px; font-weight:800;">Private PIN Lock</div>
+        <div class="section-sub">Your 4-digit PIN is stored locally on this device with zero cloud sync.</div>
+        <div class="btn-row">
+          <button id="changePinBtn" type="button" class="btn-secondary">Reset / Change PIN</button>
+          <button id="lockAppSettingsBtn" type="button" class="btn-secondary" style="color:var(--emerald-light);">Lock Vault Now</button>
+        </div>
+      </div>
+
+      <div class="vault-box">
+        <div style="font-size:14px; font-weight:800;">JSON Backup &amp; Standalone Offline Copy</div>
+        <div class="section-sub">Export/import your data as JSON, or save a standalone offline HTML copy to your device.</div>
+        <div class="btn-row">
+          <button id="exportJsonBtn" type="button" class="btn-primary">Export JSON</button>
+          <label class="btn-secondary" style="cursor:pointer;">
+            Import JSON
+            <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="downloadOfflineBtn" type="button" class="btn-amber">Download Offline HTML</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Primary Navigation">
+      <div class="nav-inner">
+        <button type="button" class="nav-btn active" data-tab="dashboard">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Streak</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="ladder">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+          </svg>
+          <span>Ranks</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="history">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          <span>History</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="settings">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span>Vault</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT HABIT ==================== -->
+  <div id="habitModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-head" style="padding-bottom:10px; border-bottom:1px solid var(--border);">
+        <h3 id="habitModalTitle" style="margin:0; font-size:17px; font-weight:800;">Add Habit to Quit</h3>
+        <button type="button" class="icon-btn close-modal">✕</button>
+      </div>
+
+      <form id="habitForm" class="modal-body">
+        <input type="hidden" id="habitIdInput" />
+        <input type="hidden" id="habitIconInput" value="nofap" />
+
+        <div>
+          <label class="field-label">Habit Icon &amp; Preset *</label>
+          <div id="habitIconGrid" class="icon-grid"></div>
+        </div>
+
+        <div>
+          <label for="habitNameInput" class="field-label">Habit Name *</label>
+          <input type="text" id="habitNameInput" required maxlength="45" placeholder="e.g., Masturbation / NoFap, No Porn" class="input-control" />
+        </div>
+
+        <div>
+          <label for="habitStartInput" class="field-label">Quit Start Date &amp; Time *</label>
+          <input type="datetime-local" id="habitStartInput" required class="input-control" />
+        </div>
+
+        <div class="stats-grid">
+          <div>
+            <label for="habitCostInput" class="field-label">Daily Cost ($)</label>
+            <input type="number" step="0.01" min="0" id="habitCostInput" placeholder="0.00" class="input-control" />
+          </div>
+          <div>
+            <label for="habitMinsInput" class="field-label">Daily Mins Saved</label>
+            <input type="number" step="1" min="0" id="habitMinsInput" placeholder="30" class="input-control" />
+          </div>
+        </div>
+
+        <div class="section-head" style="padding-top:6px;">
+          <button type="button" id="deleteHabitBtn" class="btn-secondary hidden" style="color:#fda4af; border-color:rgba(244,63,94,0.35);">
+            Delete
+          </button>
+          <div class="btn-row" style="margin-top:0; margin-left:auto;">
+            <button type="button" class="btn-secondary close-modal">Cancel</button>
+            <button type="submit" class="btn-primary" style="padding:10px 16px;">Save Habit</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LOG SLIP ==================== -->
+  <div id="relapseModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-head">
+        <h3 style="margin:0; font-size:17px; font-weight:800;">Log a Slip &amp; Reset</h3>
+        <button type="button" class="icon-btn close-modal">✕</button>
+      </div>
+      <p class="section-sub">Your streak length and highest rank achieved are saved to History, and your timer restarts from now.</p>
+      <form id="relapseForm" class="modal-body">
+        <div>
+          <label for="relapseTriggerSelect" class="field-label">Trigger</label>
+          <select id="relapseTriggerSelect" class="input-control" style="margin-bottom:8px;">
+            <option value="Stress / Overwhelm">Stress / Overwhelm</option>
+            <option value="Boredom / Idle Time">Boredom / Idle Time</option>
+            <option value="Late Night Fatigue">Late Night Fatigue</option>
+            <option value="Social / Environment">Social / Environment</option>
+            <option value="Strong Urge">Strong Urge</option>
+            <option value="Other">Other</option>
+          </select>
+          <label for="relapseNoteInput" class="field-label">Notes (Optional)</label>
+          <textarea id="relapseNoteInput" rows="2" maxlength="200" placeholder="What happened and what will you do next time?" class="input-control"></textarea>
+        </div>
+        <div class="btn-row" style="justify-content:flex-end;">
+          <button type="button" class="btn-secondary close-modal">Cancel</button>
+          <button type="submit" class="btn-amber" style="background:var(--rose); color:#fff;">Save &amp; Restart</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CUSTOMIZE RANK NAMES ==================== -->
+  <div id="customRanksModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-head" style="padding-bottom:10px; border-bottom:1px solid var(--border);">
+        <div>
+          <h3 style="margin:0; font-size:17px; font-weight:800;">Customize Rank Names</h3>
+          <p class="section-sub">Keep day milestones intact while renaming any tier.</p>
+        </div>
+        <button type="button" class="icon-btn close-modal">✕</button>
+      </div>
+
+      <form id="customRanksForm" class="modal-body"></form>
+
+      <div class="section-head" style="padding-top:10px; border-top:1px solid var(--border);">
+        <button type="button" id="resetDefaultRanksBtn" class="btn-secondary">Reset Defaults</button>
+        <button type="submit" form="customRanksForm" class="btn-primary" style="padding:10px 16px;">Save Ranks</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'streakvault_offline_v3';
+
+      // Custom illustrated inline SVG habit icons & presets
+      const HABIT_ICONS = {
+        nofap: {
+          key: 'nofap',
+          label: 'NoFap',
+          defaultName: 'Masturbation / NoFap',
+          svg: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#132033" stroke="#334155" stroke-width="1.5"/>
+            <circle cx="23.5" cy="16.5" r="5.2" fill="#38bdf8"/>
+            <path d="M15 28.5C15 25.2 17.7 23 21 23H26C29.3 23 32 25.2 32 28.5V39.5C32 41 30.8 42.2 29.3 42.2H28V52.5C28 53.9 26.9 55 25.5 55H21.5C20.1 55 19 53.9 19 52.5V42.2H17.7C16.2 42.2 15 41 15 39.5V28.5Z" fill="#0284c7"/>
+            <path d="M44.5 14.5C44.5 14.5 40 20.2 40 23.1C40 25.6 42 27.6 44.5 27.6C47 27.6 49 25.6 49 23.1C49 20.2 44.5 14.5 44.5 14.5Z" fill="#e0f2fe"/>
+            <path d="M51.5 28.2C51.5 28.2 47.8 33 47.8 35.4C47.8 37.4 49.5 39.1 51.5 39.1C53.5 39.1 55.2 37.4 55.2 35.4C55.2 33 51.5 28.2 51.5 28.2Z" fill="#bae6fd"/>
+            <path d="M43 38.2C43 38.2 38.8 43.6 38.8 46.3C38.8 48.6 40.7 50.5 43 50.5C45.3 50.5 47.2 48.6 47.2 46.3C47.2 43.6 43 38.2 43 38.2Z" fill="#7dd3fc"/>
+            <line x1="11" y1="53" x2="53" y2="11" stroke="#f43f5e" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>`
+        },
+        noporn: {
+          key: 'noporn',
+          label: 'No Porn',
+          defaultName: 'No Porn',
+          svg: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#1e1b4b" stroke="#475569" stroke-width="1.5"/>
+            <path d="M10 32C15.5 22 23.2 17.5 32 17.5C40.8 17.5 48.5 22 54 32C48.5 42 40.8 46.5 32 46.5C23.2 46.5 15.5 42 10 32Z" fill="#1e293b" stroke="#94a3b8" stroke-width="2.6"/>
+            <circle cx="32" cy="32" r="6.5" fill="#64748b"/>
+            <circle cx="46" cy="46" r="10.5" fill="#10b981" stroke="#0f172a" stroke-width="2.5"/>
+            <path d="M41.5 46.2L44.6 49.3L50.8 43.1" stroke="#0b0f17" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="13" y1="51" x2="46" y2="18" stroke="#f43f5e" stroke-width="3.6" stroke-linecap="round"/>
+          </svg>`
+        },
+        smoking: {
+          key: 'smoking',
+          label: 'Smoke/Vape',
+          defaultName: 'Smoking / Vaping',
+          svg: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#171e2e" stroke="#334155" stroke-width="1.5"/>
+            <rect x="12" y="36" width="30" height="7" rx="2" fill="#e2e8f0"/>
+            <rect x="42" y="36" width="10" height="7" rx="2" fill="#f59e0b"/>
+            <path d="M16 30C16 26 20 25 20 21C20 18 17 16 17 16" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M23 30C23 25 27 24 27 19C27 15 24 13 24 13" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="32" cy="32" r="21" stroke="#f43f5e" stroke-width="3"/>
+            <line x1="17" y1="47" x2="47" y2="17" stroke="#f43f5e" stroke-width="3" stroke-linecap="round"/>
+          </svg>`
+        },
+        alcohol: {
+          key: 'alcohol',
+          label: 'Alcohol',
+          defaultName: 'Alcohol',
+          svg: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#171e2e" stroke="#334155" stroke-width="1.5"/>
+            <path d="M22 14H42L39 30C38.4 33.8 35.5 36.5 32 36.5C28.5 36.5 25.6 33.8 25 30L22 14Z" fill="#fbbf24" fill-opacity="0.3" stroke="#fbbf24" stroke-width="2.8" stroke-linejoin="round"/>
+            <line x1="32" y1="36.5" x2="32" y2="49" stroke="#fbbf24" stroke-width="2.8" stroke-linecap="round"/>
+            <line x1="23" y1="49" x2="41" y2="49" stroke="#fbbf24" stroke-width="2.8" stroke-linecap="round"/>
+            <line x1="14" y1="50" x2="50" y2="14" stroke="#f43f5e" stroke-width="3.4" stroke-linecap="round"/>
+          </svg>`
+        },
+        social: {
+          key: 'social',
+          label: 'Social',
+          defaultName: 'Social Media',
+          svg: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#171e2e" stroke="#334155" stroke-width="1.5"/>
+            <rect x="20" y="11" width="24" height="42" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.6"/>
+            <line x1="29" y1="15.5" x2="35" y2="15.5" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="32" cy="47.5" r="1.8" fill="#38bdf8"/>
+            <path d="M27 25H37L32 31.5L37 38H27L32 31.5L27 25Z" fill="#34d399" fill-opacity="0.35" stroke="#34d399" stroke-width="2" stroke-linejoin="round"/>
+          </svg>`
+        },
+        sugar: {
+          key: 'sugar',
+          label: 'Junk Food',
+          defaultName: 'Junk Food',
+          svg: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#171e2e" stroke="#334155" stroke-width="1.5"/>
+            <path d="M16 28C16 20.5 23 16 32 16C41 16 48 20.5 48 28H16Z" fill="#f59e0b"/>
+            <rect x="14" y="31" width="36" height="5" rx="2.5" fill="#10b981"/>
+            <rect x="15" y="38" width="34" height="5" rx="2.5" fill="#92400e"/>
+            <path d="M16 45H48C48 48.3 45.3 50 42 50H22C18.7 50 16 48.3 16 45Z" fill="#f59e0b"/>
+            <line x1="14" y1="50" x2="50" y2="14" stroke="#f43f5e" stroke-width="3.4" stroke-linecap="round"/>
+          </svg>`
+        },
+        gaming: {
+          key: 'gaming',
+          label: 'Gaming',
+          defaultName: 'Gaming',
+          svg: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#171e2e" stroke="#334155" stroke-width="1.5"/>
+            <path d="M17 24H47C50.5 24 53 27.2 52.3 30.8L50 42.5C49.4 45.2 47 47 44.3 47C42.2 47 40.3 45.9 39.3 44L36.5 39H27.5L24.7 44C23.7 45.9 21.8 47 19.7 47C17 47 14.6 45.2 14 42.5L11.7 30.8C11 27.2 13.5 24 17 24Z" fill="#1e293b" stroke="#2dd4bf" stroke-width="2.5"/>
+            <path d="M21 29V35M18 32H24" stroke="#2dd4bf" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="42" cy="30" r="1.8" fill="#f43f5e"/>
+            <circle cx="45" cy="34" r="1.8" fill="#fbbf24"/>
+          </svg>`
+        },
+        chain: {
+          key: 'chain',
+          label: 'Broken Chain',
+          defaultName: 'Bad Habit',
+          svg: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#171e2e" stroke="#334155" stroke-width="1.5"/>
+            <path d="M26 38L20 44C17.2 46.8 17.2 51.2 20 54C22.8 56.8 27.2 56.8 30 54L36 48" stroke="#34d399" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M38 26L44 20C46.8 17.2 46.8 12.8 44 10C41.2 7.2 36.8 7.2 34 10L28 16" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M23 23L18 18M41 41L46 46M32 19V13M19 32H13" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>`
+        }
+      };
+
+      const DEFAULT_RANKS = [
+        { tier: 1, name: 'Initiate', days: 1, focus: 'Breaking the immediate loop and proving you can say no once.' },
+        { tier: 2, name: 'Contender', days: 3, focus: 'Surviving peak early cravings and mental friction.' },
+        { tier: 3, name: 'Vanguard', days: 7, focus: 'Completing a full 7-day cycle across routine triggers.' },
+        { tier: 4, name: 'Sentinel', days: 14, focus: 'Handling boredom and stress without falling back on defaults.' },
+        { tier: 5, name: 'Tactician', days: 30, focus: 'Mastering triggers and building healthier replacement habits.' },
+        { tier: 6, name: 'Commander', days: 60, focus: 'Turning conscious effort into steady daily discipline.' },
+        { tier: 7, name: 'Apex', days: 90, focus: 'Completing a 90-day reset with lasting mental clarity.' },
+        { tier: 8, name: 'Sovereign', days: 180, focus: 'Six months of consistency; self-control is part of your identity.' },
+        { tier: 9, name: 'Legend', days: 365, focus: 'A full year of mastery across every season and challenge.' }
+      ];
+
+      function getRankCrestSVG(tier) {
+        switch (tier) {
+          case 1:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><path d="M40 8L64 18V38C64 53.5 53.6 66.4 40 72C26.4 66.4 16 53.5 16 38V18L40 8Z" fill="#1c1917" stroke="#d97706" stroke-width="4"/><path d="M40 25L43.5 34.5L53 38L43.5 41.5L40 51L36.5 41.5L27 38L36.5 34.5L40 25Z" fill="#fbbf24"/></svg>`;
+          case 2:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><polygon points="40,7 67,22 67,56 40,73 13,56 13,22" fill="#24120b" stroke="#fb923c" stroke-width="4"/><path d="M28 36L40 25L52 36M28 47L40 36L52 47" stroke="#fdba74" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+          case 3:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><path d="M18 28L6 22L10 35L18 39M62 28L74 22L70 35L62 39" fill="#cbd5e1"/><path d="M40 10L61 19V39C61 53 52 64.5 40 70C28 64.5 19 53 19 39V19L40 10Z" fill="#0f172a" stroke="#e2e8f0" stroke-width="4"/><polygon points="40,22 52,38 40,54 28,38" fill="#38bdf8" stroke="#bae6fd" stroke-width="2"/></svg>`;
+          case 4:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><path d="M40 8L64 17V38C64 53.5 53.5 66 40 72C26.5 66 16 53.5 16 38V17L40 8Z" fill="#082f49" stroke="#67e8f9" stroke-width="4"/><path d="M40 24L45 34L56 35.5L48 43L50 54L40 48.5L30 54L32 43L24 35.5L35 34L40 24Z" fill="#38bdf8"/></svg>`;
+          case 5:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><circle cx="40" cy="40" r="30" fill="#064e3b" stroke="#fde047" stroke-width="4.5"/><polygon points="40,18 44,34 60,40 44,46 40,62 36,46 20,40 36,34" fill="#fbbf24"/><circle cx="40" cy="40" r="5" fill="#10b981" stroke="#fef08a" stroke-width="2"/></svg>`;
+          case 6:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><path d="M18 24L4 16L8 32L18 38M62 24L76 16L72 32L62 38" fill="#f59e0b"/><path d="M40 9L62 19V39C62 53.5 52.5 65 40 71C27.5 65 18 53.5 18 39V19L40 9Z" fill="#2a0a14" stroke="#fde68a" stroke-width="4"/><polygon points="34,24 46,24 53,32 53,44 46,52 34,52 27,44 27,32" fill="#fb7185" stroke="#fecdd3" stroke-width="2"/></svg>`;
+          case 7:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><circle cx="40" cy="40" r="34" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="3 4"/><polygon points="40,7 69,40 40,73 11,40" fill="#1e1035" stroke="#f3e8ff" stroke-width="4"/><polygon points="40,17 59,40 40,63 21,40" fill="#a855f7"/><circle cx="40" cy="40" r="4.5" fill="#ffffff"/></svg>`;
+          case 8:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><path d="M40 7L65 18V39C65 55 54 67 40 73C26 67 15 55 15 39V18L40 7Z" fill="#090d16" stroke="#fda4af" stroke-width="4.2"/><path d="M24 46L22 29L32 36L40 24L48 36L58 29L56 46H24Z" fill="#fb7185" stroke="#fff1f2" stroke-width="1.5" stroke-linejoin="round"/><rect x="24" y="49" width="32" height="4.5" rx="2" fill="#fda4af"/></svg>`;
+          case 9:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><path d="M17 22L3 13L7 28L17 34M63 22L77 13L73 28L63 34" fill="#fde047"/><path d="M40 7L63 18V39C63 54.5 53 66.5 40 73C27 66.5 17 54.5 17 39V18L40 7Z" fill="#0b1120" stroke="#fde047" stroke-width="4.5"/><polygon points="40,17 45,32 60,32 48,41 53,56 40,47 27,56 32,41 20,32 35,32" fill="#fbbf24"/><circle cx="40" cy="38" r="6" fill="#38bdf8" stroke="#ffffff" stroke-width="2"/></svg>`;
+          default:
+            return `<svg viewBox="0 0 80 80" width="100%" height="100%" fill="none"><path d="M40 10L62 19V38C62 52.5 52.5 64.5 40 70C27.5 64.5 18 52.5 18 38V19L40 10Z" fill="#111827" stroke="#475569" stroke-width="3.5" stroke-dasharray="5 3"/><circle cx="40" cy="39" r="9" stroke="#64748b" stroke-width="2.5"/></svg>`;
+        }
+      }
+
+      // ==================== STATE ====================
+      let state = {
+        pin: null,
+        recoveryMode: true,
+        ranks: JSON.parse(JSON.stringify(DEFAULT_RANKS)),
+        habits: [],
+        activeHabitId: null,
+        history: []
+      };
+
+      let pinMode = 'unlock';
+      let pinBuffer = '';
+      let tempPin = '';
+      let isUnlocked = false;
+      let timerId = null;
+      let toastTimer = null;
+      let deleteArmed = false;
+
+      // ==================== SAFE STORAGE ====================
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return;
+
+          state = {
+            pin: typeof parsed.pin === 'string' && /^\d{4}$/.test(parsed.pin) ? parsed.pin : null,
+            recoveryMode: parsed.recoveryMode !== undefined ? Boolean(parsed.recoveryMode) : true,
+            ranks: Array.isArray(parsed.ranks) && parsed.ranks.length === 9
+              ? parsed.ranks.map((r, i) => ({
+                  tier: i + 1,
+                  name: typeof r.name === 'string' && r.name.trim() ? r.name.trim() : DEFAULT_RANKS[i].name,
+                  days: DEFAULT_RANKS[i].days,
+                  focus: DEFAULT_RANKS[i].focus
+                }))
+              : JSON.parse(JSON.stringify(DEFAULT_RANKS)),
+            habits: Array.isArray(parsed.habits)
+              ? parsed.habits.map(h => ({
+                  id: String(h.id || 'hab_' + Math.random().toString(36).slice(2)),
+                  iconKey: h.iconKey && HABIT_ICONS[h.iconKey] ? h.iconKey : 'chain',
+                  name: String(h.name || 'Bad Habit'),
+                  startDate: h.startDate || new Date().toISOString(),
+                  dailyCost: Number(h.dailyCost) || 0,
+                  dailyMins: Number(h.dailyMins) || 0,
+                  longestStreakMs: Number(h.longestStreakMs) || 0,
+                  highestRankTier: Number(h.highestRankTier) || 0
+                }))
+              : [],
+            activeHabitId: parsed.activeHabitId || null,
+            history: Array.isArray(parsed.history) ? parsed.history : []
+          };
+        } catch (err) {
+          console.error('State load error:', err);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showToast('Could not write to local storage', '⚠️');
+        }
+      }
+
+      function showToast(msg, icon = '✓') {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastIcon').textContent = icon;
+        document.getElementById('toastText').textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // ==================== PIN LOCK FLOW ====================
+      function openPinScreen(mode) {
+        pinMode = mode;
+        pinBuffer = '';
+        updatePinDots();
+        document.getElementById('lockError').textContent = '';
+
+        const titleEl = document.getElementById('lockTitle');
+        const subEl = document.getElementById('lockSubtitle');
+
+        const messages = {
+          setup: ['Create 4-Digit PIN', 'Set a local PIN so only you can open StreakVault.'],
+          confirm_setup: ['Confirm Your PIN', 'Enter the same 4 digits again to protect your vault.'],
+          unlock: ['StreakVault', 'Enter your 4-digit PIN to unlock.'],
+          verify_old: ['Verify Current PIN', 'Enter your current 4-digit PIN first.'],
+          new_pin: ['Set New PIN', 'Choose a new 4-digit PIN.'],
+          confirm_new: ['Confirm New PIN', 'Re-enter your new 4-digit PIN to save.']
+        };
+
+        const pair = messages[mode] || messages.unlock;
+        titleEl.textContent = pair[0];
+        subEl.textContent = pair[1];
+
+        document.getElementById('lockScreen').classList.remove('hidden');
+        document.getElementById('appShell').classList.add('hidden');
+      }
+
+      function updatePinDots() {
+        const dots = document.querySelectorAll('.pin-dot');
+        dots.forEach((dot, idx) => {
+          dot.classList.toggle('filled', idx < pinBuffer.length);
+        });
+      }
+
+      function rejectPin(msg) {
+        const errEl = document.getElementById('lockError');
+        const dotsEl = document.getElementById('pinDotsContainer');
+        errEl.textContent = msg;
+        dotsEl.classList.remove('shake');
+        void dotsEl.offsetWidth;
+        dotsEl.classList.add('shake');
+        pinBuffer = '';
+        updatePinDots();
+      }
+
+      function processPin() {
+        if (pinMode === 'setup') {
+          tempPin = pinBuffer;
+          openPinScreen('confirm_setup');
+        } else if (pinMode === 'confirm_setup') {
+          if (pinBuffer === tempPin) {
+            state.pin = pinBuffer;
+            tempPin = '';
+            saveState();
+            unlockVault();
+            showToast('PIN saved', '🔒');
+          } else {
+            rejectPin('PINs did not match.');
+            setTimeout(() => openPinScreen('setup'), 650);
+          }
+        } else if (pinMode === 'unlock') {
+          if (pinBuffer === state.pin) {
+            unlockVault();
+          } else {
+            rejectPin('Incorrect PIN.');
+          }
+        } else if (pinMode === 'verify_old') {
+          if (pinBuffer === state.pin) {
+            openPinScreen('new_pin');
+          } else {
+            rejectPin('Wrong current PIN.');
+          }
+        } else if (pinMode === 'new_pin') {
+          tempPin = pinBuffer;
+          openPinScreen('confirm_new');
+        } else if (pinMode === 'confirm_new') {
+          if (pinBuffer === tempPin) {
+            state.pin = pinBuffer;
+            tempPin = '';
+            saveState();
+            unlockVault();
+            showToast('PIN reset complete', '🔒');
+          } else {
+            rejectPin('New PINs did not match.');
+            setTimeout(() => openPinScreen('new_pin'), 650);
+          }
+        }
+      }
+
+      function unlockVault() {
+        isUnlocked = true;
+        document.getElementById('lockScreen').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        renderAll();
+        startClock();
+      }
+
+      function lockVault() {
+        isUnlocked = false;
+        if (timerId) clearInterval(timerId);
+        openPinScreen('unlock');
+      }
+
+      // ==================== STREAK & RANK ENGINE ====================
+      function getElapsedMs(startIso) {
+        const parsed = Date.parse(startIso);
+        if (Number.isNaN(parsed)) return 0;
+        return Math.max(0, Date.now() - parsed);
+      }
+
+      function evaluateRank(elapsedMs) {
+        const elapsedDays = elapsedMs / 86400000;
+        let currentRank = null;
+        let nextRank = state.ranks[0];
+
+        for (let i = 0; i < state.ranks.length; i++) {
+          if (elapsedDays >= state.ranks[i].days) {
+            currentRank = state.ranks[i];
+            nextRank = state.ranks[i + 1] || null;
+          } else {
+            break;
+          }
+        }
+
+        let progressPercent = 100;
+        let remainingMs = 0;
+
+        if (nextRank) {
+          const prevDays = currentRank ? currentRank.days : 0;
+          const span = Math.max(0.0001, nextRank.days - prevDays);
+          progressPercent = Math.min(100, Math.max(0, ((elapsedDays - prevDays) / span) * 100));
+          remainingMs = Math.max(0, nextRank.days * 86400000 - elapsedMs);
+        }
+
+        return { elapsedDays, currentRank, nextRank, progressPercent, remainingMs };
+      }
+
+      function formatShortDuration(ms) {
+        const totalSecs = Math.floor(Math.max(0, ms) / 1000);
+        const d = Math.floor(totalSecs / 86400);
+        const h = Math.floor((totalSecs % 86400) / 3600);
+        const m = Math.floor((totalSecs % 3600) / 60);
+        if (d > 0) return `${d}d ${h}h`;
+        if (h > 0) return `${h}h ${m}m`;
+        return `${m}m`;
+      }
+
+      function getActiveHabit() {
+        if (!state.habits.length) return null;
+        let found = state.habits.find(h => h.id === state.activeHabitId);
+        if (!found) {
+          found = state.habits[0];
+          state.activeHabitId = found.id;
+        }
+        return found;
+      }
+
+      // ==================== RENDER FUNCTIONS ====================
+      function renderHabitBar() {
+        const bar = document.getElementById('habitSelectorBar');
+        bar.innerHTML = '';
+        state.habits.forEach(habit => {
+          const icon = HABIT_ICONS[habit.iconKey] || HABIT_ICONS.chain;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'habit-pill' + (habit.id === state.activeHabitId ? ' active' : '');
+          btn.innerHTML = `
+            <span class="habit-pill-thumb">${icon.svg}</span>
+            <span>${escapeHtml(habit.name)}</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.activeHabitId = habit.id;
+            saveState();
+            renderAll();
+          });
+          bar.appendChild(btn);
+        });
+      }
+
+      function renderDashboard() {
+        const habit = getActiveHabit();
+        const emptyEl = document.getElementById('emptyDashboard');
+        const activeEl = document.getElementById('activeHabitContainer');
+
+        if (!habit) {
+          emptyEl.classList.remove('hidden');
+          activeEl.classList.add('hidden');
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+        activeEl.classList.remove('hidden');
+
+        const elapsedMs = getElapsedMs(habit.startDate);
+        const info = evaluateRank(elapsedMs);
+        const currentTier = info.currentRank ? info.currentRank.tier : 0;
+
+        let changed = false;
+        if (elapsedMs > (habit.longestStreakMs || 0)) {
+          habit.longestStreakMs = elapsedMs;
+          changed = true;
+        }
+        if (currentTier > (habit.highestRankTier || 0)) {
+          habit.highestRankTier = currentTier;
+          changed = true;
+        }
+        if (changed) saveState();
+
+        const iconObj = HABIT_ICONS[habit.iconKey] || HABIT_ICONS.chain;
+        document.getElementById('activeHabitPicture').innerHTML = iconObj.svg;
+        document.getElementById('activeHabitCategoryBadge').textContent = iconObj.label;
+        document.getElementById('activeHabitName').textContent = habit.name;
+
+        const dt = new Date(habit.startDate);
+        document.getElementById('startDateLabel').textContent = Number.isNaN(dt.getTime())
+          ? 'Active'
+          : 'Since ' + dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+        document.getElementById('currentRankCrestContainer').innerHTML = getRankCrestSVG(currentTier);
+        if (info.currentRank) {
+          document.getElementById('currentRankTierPill').textContent = `Rank ${info.currentRank.tier}`;
+          document.getElementById('currentRankTag').textContent = `Day ${info.currentRank.days}+`;
+          document.getElementById('currentRankName').textContent = info.currentRank.name;
+          document.getElementById('currentRankFocus').textContent = info.currentRank.focus;
+        } else {
+          document.getElementById('currentRankTierPill').textContent = 'Rank 0';
+          document.getElementById('currentRankTag').textContent = 'Day 0';
+          document.getElementById('currentRankName').textContent = 'Unranked';
+          document.getElementById('currentRankFocus').textContent = `Reach 24 hours clean for Rank 1: ${state.ranks[0].name}.`;
+        }
+
+        // 1-rank drop recovery goal
+        const banner = document.getElementById('recoveryTargetBanner');
+        const peakTier = habit.highestRankTier || 0;
+        if (state.recoveryMode && peakTier >= 2 && currentTier < peakTier - 1) {
+          const targetRank = state.ranks.find(r => r.tier === peakTier - 1);
+          if (targetRank) {
+            banner.classList.remove('hidden');
+            document.getElementById('recoveryTargetText').textContent =
+              `Reclaim Rank ${targetRank.tier}: ${targetRank.name} (${targetRank.days}d)`;
+            const pct = Math.min(100, Math.floor((info.elapsedDays / targetRank.days) * 100));
+            document.getElementById('recoveryProgressBadge').textContent = `${pct}%`;
+          }
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        // Clock
+        const totalSecs = Math.floor(elapsedMs / 1000);
+        document.getElementById('timerDays').textContent = String(Math.floor(totalSecs / 86400));
+        document.getElementById('timerHours').textContent = String(Math.floor((totalSecs % 86400) / 3600)).padStart(2, '0');
+        document.getElementById('timerMinutes').textContent = String(Math.floor((totalSecs % 3600) / 60)).padStart(2, '0');
+        document.getElementById('timerSeconds').textContent = String(totalSecs % 60).padStart(2, '0');
+
+        // Next rank bar
+        if (info.nextRank) {
+          document.getElementById('nextRankMiniCrest').innerHTML = getRankCrestSVG(info.nextRank.tier);
+          document.getElementById('nextRankLabel').textContent =
+            `Rank ${info.nextRank.tier} • ${info.nextRank.name} (${info.nextRank.days}d)`;
+          document.getElementById('nextRankPercent').textContent = `${info.progressPercent.toFixed(1)}%`;
+          document.getElementById('nextRankBar').style.width = `${info.progressPercent}%`;
+          document.getElementById('timeRemainingText').textContent = `${formatShortDuration(info.remainingMs)} left`;
+        } else {
+          document.getElementById('nextRankMiniCrest').innerHTML = getRankCrestSVG(9);
+          document.getElementById('nextRankLabel').textContent = 'Max Rank Reached';
+          document.getElementById('nextRankPercent').textContent = '100%';
+          document.getElementById('nextRankBar').style.width = '100%';
+          document.getElementById('timeRemainingText').textContent = '365+ Days Mastered';
+        }
+
+        // Best & reclaimed
+        const peakObj = state.ranks.find(r => r.tier === peakTier);
+        document.getElementById('bestRankDisplay').textContent = peakObj
+          ? `Rank ${peakObj.tier} • ${peakObj.name}`
+          : 'Rank 0 • Unranked';
+        document.getElementById('longestStreakDisplay').textContent =
+          `Best: ${formatShortDuration(habit.longestStreakMs || elapsedMs)}`;
+
+        const savedMoney = info.elapsedDays * (Number(habit.dailyCost) || 0);
+        const savedHours = (info.elapsedDays * (Number(habit.dailyMins) || 0)) / 60;
+        document.getElementById('moneySavedDisplay').textContent = `$${savedMoney.toFixed(2)} saved`;
+        document.getElementById('timeSavedDisplay').textContent = `${savedHours.toFixed(1)} hrs saved`;
+      }
+
+      function renderLadder() {
+        const habit = getActiveHabit();
+        document.getElementById('ladderHabitName').textContent = habit ? habit.name : 'active habit';
+        const info = evaluateRank(habit ? getElapsedMs(habit.startDate) : 0);
+        const currentTier = info.currentRank ? info.currentRank.tier : 0;
+
+        const list = document.getElementById('rankLadderList');
+        list.innerHTML = '';
+
+        state.ranks.forEach(rank => {
+          const unlocked = currentTier >= rank.tier;
+          const isCurrent = currentTier === rank.tier;
+          const isNext = info.nextRank && info.nextRank.tier === rank.tier;
+
+          let chipClass = 'chip-locked';
+          let chipText = 'Locked';
+          if (isCurrent) {
+            chipClass = 'chip-active';
+            chipText = 'Active';
+          } else if (unlocked) {
+            chipClass = 'chip-unlocked';
+            chipText = 'Unlocked';
+          } else if (isNext) {
+            chipClass = 'chip-next';
+            chipText = `Next • ${info.progressPercent.toFixed(0)}%`;
+          }
+
+          const card = document.createElement('div');
+          card.className = 'ladder-card' + (isCurrent ? ' current' : (!unlocked ? ' locked' : ''));
+          card.innerHTML = `
+            <div class="ladder-crest ${unlocked ? 'crest-active' : 'dimmed'}">${getRankCrestSVG(rank.tier)}</div>
+            <div style="flex:1; min-width:0;">
+              <div class="section-head">
+                <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                  <span class="mono" style="font-size:11px; font-weight:800; color:var(--amber-light);">R${rank.tier}</span>
+                  <strong style="font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(rank.name)}</strong>
+                  <span class="mono" style="font-size:11px; color:var(--text-dim);">• ${rank.days}d</span>
+                </div>
+                <span class="status-chip ${chipClass}">${chipText}</span>
+              </div>
+              <p class="section-sub" style="margin-top:4px;">${escapeHtml(rank.focus)}</p>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      }
+
+      function renderHistory() {
+        const list = document.getElementById('historyList');
+        document.getElementById('attemptCountBadge').textContent =
+          `${state.history.length} ${state.history.length === 1 ? 'Log' : 'Logs'}`;
+        list.innerHTML = '';
+
+        if (!state.history.length) {
+          list.innerHTML = `
+            <div class="card-flat" style="text-align:center; padding:24px;">
+              <div style="font-weight:700; font-size:14px;">No Slips Recorded</div>
+              <div class="section-sub" style="margin-top:4px;">Logged slips, triggers, and notes will appear here.</div>
+            </div>
+          `;
+          return;
+        }
+
+        [...state.history].reverse().forEach(item => {
+          const iconObj = HABIT_ICONS[item.iconKey] || HABIT_ICONS.chain;
+          const dt = new Date(item.endDate);
+          const dateLabel = Number.isNaN(dt.getTime())
+            ? ''
+            : dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+          const card = document.createElement('div');
+          card.className = 'card-flat';
+          card.style.display = 'flex';
+          card.style.flexDirection = 'column';
+          card.style.gap = '8px';
+          card.innerHTML = `
+            <div class="section-head">
+              <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                <span class="habit-pill-thumb">${iconObj.svg}</span>
+                <strong style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.habitName)}</strong>
+              </div>
+              <span class="mono" style="font-size:11px; color:var(--text-dim);">${dateLabel}</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <span class="tag-pill mono" style="color:var(--emerald-light);">Streak: ${formatShortDuration(item.durationMs)}</span>
+              <span class="tag-pill" style="color:var(--amber-light);">Peak: Rank ${item.highestRankTier} (${escapeHtml(item.highestRankName)})</span>
+            </div>
+            <div style="font-size:12px; color:var(--text-muted);">
+              <strong style="color:#fda4af;">Trigger:</strong> ${escapeHtml(item.trigger || 'Unspecified')}
+              ${item.note ? `<div style="color:#cbd5e1; font-style:italic; margin-top:4px;">"${escapeHtml(item.note)}"</div>` : ''}
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      }
+
+      function renderVault() {
+        document.getElementById('recoveryModeToggle').checked = Boolean(state.recoveryMode);
+      }
+
+      function renderAll() {
+        renderHabitBar();
+        renderDashboard();
+        renderLadder();
+        renderHistory();
+        renderVault();
+      }
+
+      function startClock() {
+        if (timerId) clearInterval(timerId);
+        timerId = setInterval(() => {
+          if (isUnlocked) renderDashboard();
+        }, 1000);
+      }
+
+      // ==================== MODALS & ACTIONS ====================
+      function switchTab(tab) {
+        const map = {
+          dashboard: 'viewDashboard',
+          ladder: 'viewLadder',
+          history: 'viewHistory',
+          settings: 'viewSettings'
+        };
+        Object.values(map).forEach(id => document.getElementById(id).classList.add('hidden'));
+        if (map[tab]) document.getElementById(map[tab]).classList.remove('hidden');
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === tab);
+        });
+      }
+
+      function toDateTimeLocal(isoStr) {
+        const d = isoStr ? new Date(isoStr) : new Date();
+        const valid = Number.isNaN(d.getTime()) ? new Date() : d;
+        const pad = n => String(n).padStart(2, '0');
+        return `${valid.getFullYear()}-${pad(valid.getMonth() + 1)}-${pad(valid.getDate())}T${pad(valid.getHours())}:${pad(valid.getMinutes())}`;
+      }
+
+      function renderIconPicker(selectedKey) {
+        const grid = document.getElementById('habitIconGrid');
+        const hidden = document.getElementById('habitIconInput');
+        const nameInput = document.getElementById('habitNameInput');
+        hidden.value = selectedKey;
+        grid.innerHTML = '';
+
+        Object.values(HABIT_ICONS).forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'icon-option' + (item.key === selectedKey ? ' selected' : '');
+          btn.innerHTML = `
+            <span class="icon-option-svg">${item.svg}</span>
+            <span class="icon-option-lbl">${escapeHtml(item.label)}</span>
+          `;
+          btn.addEventListener('click', () => {
+            renderIconPicker(item.key);
+            const currentVal = nameInput.value.trim();
+            const isPresetName = !currentVal || Object.values(HABIT_ICONS).some(ic => ic.defaultName === currentVal);
+            if (isPresetName) {
+              nameInput.value = item.defaultName;
+            }
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function openHabitModal(habit = null) {
+        deleteArmed = false;
+        const delBtn = document.getElementById('deleteHabitBtn');
+        delBtn.textContent = 'Delete';
+
+        if (habit) {
+          document.getElementById('habitModalTitle').textContent = 'Edit Habit';
+          document.getElementById('habitIdInput').value = habit.id;
+          document.getElementById('habitNameInput').value = habit.name;
+          document.getElementById('habitStartInput').value = toDateTimeLocal(habit.startDate);
+          document.getElementById('habitCostInput').value = habit.dailyCost || '';
+          document.getElementById('habitMinsInput').value = habit.dailyMins || '';
+          renderIconPicker(habit.iconKey || 'chain');
+          delBtn.classList.remove('hidden');
+        } else {
+          document.getElementById('habitModalTitle').textContent = 'Add Habit to Quit';
+          document.getElementById('habitIdInput').value = '';
+          document.getElementById('habitNameInput').value = HABIT_ICONS.nofap.defaultName;
+          document.getElementById('habitStartInput').value = toDateTimeLocal(new Date().toISOString());
+          document.getElementById('habitCostInput').value = '';
+          document.getElementById('habitMinsInput').value = '';
+          renderIconPicker('nofap');
+          delBtn.classList.add('hidden');
+        }
+
+        document.getElementById('habitModal').classList.remove('hidden');
+      }
+
+      function openRankCustomizer() {
+        const form = document.getElementById('customRanksForm');
+        form.innerHTML = '';
+        state.ranks.forEach(r => {
+          const row = document.createElement('div');
+          row.style.display = 'flex';
+          row.style.alignItems = 'center';
+          row.style.gap = '8px';
+          row.innerHTML = `
+            <span style="width:28px; height:28px; flex-shrink:0;">${getRankCrestSVG(r.tier)}</span>
+            <span class="mono" style="width:52px; font-size:11px; color:var(--text-muted); flex-shrink:0;">R${r.tier} (${r.days}d)</span>
+            <input type="text" data-tier="${r.tier}" value="${escapeHtml(r.name)}" required maxlength="22" class="input-control" style="padding:8px 10px;" />
+          `;
+          form.appendChild(row);
+        });
+        document.getElementById('customRanksModal').classList.remove('hidden');
+      }
+
+      function closeModals() {
+        document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+      }
+
+      function downloadOfflineCopy() {
+        try {
+          const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'StreakVault-Offline.html';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('Downloaded StreakVault-Offline.html', '↓');
+        } catch (err) {
+          showToast('Download failed in this browser', '⚠️');
+        }
+      }
+
+      function exportJsonBackup() {
+        try {
+          const json = JSON.stringify(state, null, 2);
+          const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const stamp = new Date().toISOString().slice(0, 10);
+          a.href = url;
+          a.download = `streakvault-backup-${stamp}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('JSON backup exported', '✓');
+        } catch (err) {
+          showToast('Export failed', '⚠️');
+        }
+      }
+
+      // ==================== EVENT BINDINGS ====================
+      function bindEvents() {
+        document.querySelectorAll('.pin-key').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (pinBuffer.length < 4) {
+              pinBuffer += btn.dataset.key;
+              updatePinDots();
+              if (pinBuffer.length === 4) setTimeout(processPin, 110);
+            }
+          });
+        });
+
+        document.getElementById('pinClearBtn').addEventListener('click', () => {
+          pinBuffer = '';
+          updatePinDots();
+        });
+
+        document.getElementById('pinBackBtn').addEventListener('click', () => {
+          pinBuffer = pinBuffer.slice(0, -1);
+          updatePinDots();
+        });
+
+        document.addEventListener('keydown', e => {
+          if (isUnlocked) return;
+          if (/^[0-9]$/.test(e.key) && pinBuffer.length < 4) {
+            pinBuffer += e.key;
+            updatePinDots();
+            if (pinBuffer.length === 4) setTimeout(processPin, 110);
+          } else if (e.key === 'Backspace') {
+            pinBuffer = pinBuffer.slice(0, -1);
+            updatePinDots();
+          }
+        });
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        document.getElementById('viewLadderShortcut').addEventListener('click', () => switchTab('ladder'));
+        document.getElementById('lockNowBtn').addEventListener('click', lockVault);
+        document.getElementById('lockAppSettingsBtn').addEventListener('click', lockVault);
+        document.getElementById('changePinBtn').addEventListener('click', () => openPinScreen('verify_old'));
+
+        document.getElementById('addHabitTopBtn').addEventListener('click', () => openHabitModal(null));
+        document.getElementById('emptyAddBtn').addEventListener('click', () => openHabitModal(null));
+        document.getElementById('editHabitBtn').addEventListener('click', () => {
+          const h = getActiveHabit();
+          if (h) openHabitModal(h);
+        });
+
+        document.getElementById('habitForm').addEventListener('submit', e => {
+          e.preventDefault();
+          const id = document.getElementById('habitIdInput').value;
+          const iconKey = document.getElementById('habitIconInput').value || 'chain';
+          const name = document.getElementById('habitNameInput').value.trim();
+          const startVal = document.getElementById('habitStartInput').value;
+          const dailyCost = Number(document.getElementById('habitCostInput').value) || 0;
+          const dailyMins = Number(document.getElementById('habitMinsInput').value) || 0;
+
+          if (!name || !startVal) return;
+          const startDate = new Date(startVal).toISOString();
+
+          if (id) {
+            const idx = state.habits.findIndex(h => h.id === id);
+            if (idx !== -1) {
+              state.habits[idx] = { ...state.habits[idx], iconKey, name, startDate, dailyCost, dailyMins };
+              showToast('Habit updated', '✓');
+            }
+          } else {
+            const elapsed = getElapsedMs(startDate);
+            const tier = evaluateRank(elapsed).currentRank?.tier || 0;
+            const created = {
+              id: 'hab_' + Date.now().toString(36),
+              iconKey,
+              name,
+              startDate,
+              dailyCost,
+              dailyMins,
+              longestStreakMs: elapsed,
+              highestRankTier: tier
+            };
+            state.habits.push(created);
+            state.activeHabitId = created.id;
+            showToast('Habit added', '✓');
+          }
+
+          saveState();
+          closeModals();
+          renderAll();
+        });
+
+        document.getElementById('deleteHabitBtn').addEventListener('click', () => {
+          const btn = document.getElementById('deleteHabitBtn');
+          if (!deleteArmed) {
+            deleteArmed = true;
+            btn.textContent = 'Tap again to delete';
+            setTimeout(() => {
+              deleteArmed = false;
+              btn.textContent = 'Delete';
+            }, 3000);
+            return;
+          }
+          const id = document.getElementById('habitIdInput').value;
+          state.habits = state.habits.filter(h => h.id !== id);
+          if (state.activeHabitId === id) {
+            state.activeHabitId = state.habits[0]?.id || null;
+          }
+          deleteArmed = false;
+          saveState();
+          closeModals();
+          renderAll();
+          showToast('Habit deleted', '✓');
+        });
+
+        document.getElementById('openRelapseBtn').addEventListener('click', () => {
+          document.getElementById('relapseNoteInput').value = '';
+          document.getElementById('relapseModal').classList.remove('hidden');
+        });
+
+        document.getElementById('relapseForm').addEventListener('submit', e => {
+          e.preventDefault();
+          const habit = getActiveHabit();
+          if (!habit) return;
+
+          const elapsed = getElapsedMs(habit.startDate);
+          const info = evaluateRank(elapsed);
+          const trigger = document.getElementById('relapseTriggerSelect').value;
+          const note = document.getElementById('relapseNoteInput').value.trim();
+
+          state.history.push({
+            id: 'slip_' + Date.now().toString(36),
+            habitId: habit.id,
+            iconKey: habit.iconKey || 'chain',
+            habitName: habit.name,
+            startDate: habit.startDate,
+            endDate: new Date().toISOString(),
+            durationMs: elapsed,
+            highestRankTier: info.currentRank ? info.currentRank.tier : 0,
+            highestRankName: info.currentRank ? info.currentRank.name : 'Unranked',
+            trigger,
+            note
+          });
+
+          habit.startDate = new Date().toISOString();
+          saveState();
+          closeModals();
+          renderAll();
+          showToast('Slip logged • Timer reset', '↺');
+        });
+
+        document.getElementById('customizeRanksBtn').addEventListener('click', openRankCustomizer);
+
+        document.getElementById('customRanksForm').addEventListener('submit', e => {
+          e.preventDefault();
+          e.target.querySelectorAll('input[data-tier]').forEach(inp => {
+            const tier = Number(inp.dataset.tier);
+            const target = state.ranks.find(r => r.tier === tier);
+            if (target && inp.value.trim()) {
+              target.name = inp.value.trim();
+            }
+          });
+          saveState();
+          closeModals();
+          renderAll();
+          showToast('Rank names saved', '✓');
+        });
+
+        document.getElementById('resetDefaultRanksBtn').addEventListener('click', () => {
+          state.ranks = JSON.parse(JSON.stringify(DEFAULT_RANKS));
+          saveState();
+          closeModals();
+          renderAll();
+          showToast('Default ranks restored', '↺');
+        });
+
+        document.getElementById('recoveryModeToggle').addEventListener('change', e => {
+          state.recoveryMode = e.target.checked;
+          saveState();
+          renderDashboard();
+          showToast(state.recoveryMode ? 'Recovery goal enabled' : 'Recovery goal disabled', '✓');
+        });
+
+        document.getElementById('exportJsonBtn').addEventListener('click', exportJsonBackup);
+        document.getElementById('downloadTopBtn').addEventListener('click', downloadOfflineCopy);
+        document.getElementById('downloadOfflineBtn').addEventListener('click', downloadOfflineCopy);
+
+        document.getElementById('importJsonInput').addEventListener('change', e => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            try {
+              const parsed = JSON.parse(String(ev.target.result || '{}'));
+              if (!parsed || !Array.isArray(parsed.habits)) {
+                throw new Error('Invalid backup');
+              }
+              state = {
+                pin: state.pin,
+                recoveryMode: parsed.recoveryMode !== undefined ? Boolean(parsed.recoveryMode) : true,
+                ranks: Array.isArray(parsed.ranks) && parsed.ranks.length === 9 ? parsed.ranks : JSON.parse(JSON.stringify(DEFAULT_RANKS)),
+                habits: parsed.habits,
+                activeHabitId: parsed.activeHabitId || parsed.habits[0]?.id || null,
+                history: Array.isArray(parsed.history) ? parsed.history : []
+              };
+              saveState();
+              renderAll();
+              showToast('JSON backup restored', '✓');
+            } catch (err) {
+              showToast('Invalid JSON file', '⚠️');
+            }
+            e.target.value = '';
+          };
+          reader.readAsText(file);
+        });
+
+        document.querySelectorAll('.close-modal').forEach(btn => {
+          btn.addEventListener('click', closeModals);
+        });
+
+        document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+          backdrop.addEventListener('click', e => {
+            if (e.target === backdrop) closeModals();
+          });
+        });
+      }
+
+      // ==================== BOOTSTRAP ====================
+      document.addEventListener('DOMContentLoaded', () => {
+        try {
+          loadState();
+          bindEvents();
+          if (!state.pin) {
+            openPinScreen('setup');
+          } else {
+            openPinScreen('unlock');
+          }
+        } catch (err) {
+          console.error('Initialization error:', err);
+          openPinScreen('setup');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
